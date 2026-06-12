@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Književnost - test za prijemni</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 950px;
+      margin: 30px auto;
+      padding: 0 16px;
+      background: #f7f7f7;
+      color: #222;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+    h1 { margin-top: 0; }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-weight: bold;
+      margin-bottom: 20px;
+    }
+    .timer {
+      color: #b00020;
+      font-size: 22px;
+    }
+    .question {
+      font-size: 24px;
+      margin: 20px 0;
+      line-height: 1.35;
+    }
+    .small-note {
+      color: #555;
+      margin-top: -8px;
+      margin-bottom: 16px;
+    }
+    .answers {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    button {
+      font-size: 18px;
+      padding: 14px;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      background: #fff;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #eef4ff; }
+    button:disabled {
+      cursor: default;
+      opacity: 0.65;
+    }
+    .start, .again, .next {
+      background: #1f6feb;
+      color: white;
+      border: none;
+      margin-top: 20px;
+    }
+    .next { width: 100%; }
+    .hidden { display: none; }
+    .result {
+      font-size: 24px;
+      margin-top: 20px;
+      font-weight: bold;
+    }
+    .message {
+      font-size: 20px;
+      margin-top: 12px;
+    }
+    .stats {
+      font-size: 18px;
+      margin-top: 12px;
+      line-height: 1.6;
+    }
+    .correct {
+      background: #d8f5d0 !important;
+      border-color: #39a935;
+    }
+    .wrong {
+      background: #ffd9d9 !important;
+      border-color: #d33;
+    }
+    .skipped {
+      background: #fff3bf !important;
+      border-color: #d9a400;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 15px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f1f1f1; }
+    .section {
+      margin-top: 28px;
+      padding: 14px;
+      border-radius: 10px;
+    }
+    .section h2 { margin-top: 0; }
+    .red-section { background: #fff0f0; border: 1px solid #ffb8b8; }
+    .yellow-section { background: #fff8d6; border: 1px solid #e3c74d; }
+    .green-section { background: #effbea; border: 1px solid #9bd28c; }
+    @media (max-width: 650px) {
+      .answers { grid-template-columns: 1fr; }
+      table { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Književnost - test za prijemni</h1>
+
+    <div id="intro">
+      <p>Test ima 20 slučajno izvučenih pitanja. Za svako pitanje imaš 4 ponuđena odgovora.</p>
+      <p>Za svako pitanje imaš <strong>30 sekundi</strong>.</p>
+      <p>Bodovanje: tačno +1, netačno -1, preskočeno 0.</p>
+      <button class="start" onclick="startTest()">Počni test</button>
+    </div>
+
+    <div id="quiz" class="hidden">
+      <div class="top">
+        <div>Pitanje: <span id="questionNumber">1</span>/20</div>
+        <div>Poeni: <span id="score">0</span></div>
+        <div class="timer">Vreme: <span id="time">30</span>s</div>
+      </div>
+
+      <div id="question" class="question"></div>
+      <div id="note" class="small-note"></div>
+      <div id="answers" class="answers"></div>
+      <button id="nextButton" class="next" onclick="skipQuestion()">Dalje</button>
+    </div>
+
+    <div id="end" class="hidden">
+      <div id="result" class="result"></div>
+      <div id="percent"></div>
+      <div id="stats" class="stats"></div>
+      <div id="message" class="message"></div>
+
+      <div id="wrongSection" class="section red-section hidden">
+        <h2>Netačni odgovori</h2>
+        <div id="wrongTable"></div>
+      </div>
+
+      <div id="skippedSection" class="section yellow-section hidden">
+        <h2>Preskočeno</h2>
+        <div id="skippedTable"></div>
+      </div>
+
+      <div id="correctSection" class="section green-section hidden">
+        <h2>Tačni odgovori</h2>
+        <div id="correctTable"></div>
+      </div>
+
+      <button class="again" onclick="startTest()">Ponovi test</button>
+    </div>
+  </div>
+
+  <script>
+    const allQuestions = [{"Delo": "Мостови", "Pisac": "Иво Андрић", "Vrsta": "лирски запис", "Grupa": "domaci", "VrstaPadez": "лирски запис"}, {"Delo": "Вила зида град", "Pisac": "Народна књижевност", "Vrsta": "митолошка песма", "Grupa": "domaci", "VrstaPadez": "митолошку песму"}, {"Delo": "Моја отаџбина", "Pisac": "Алекса Шантић", "Vrsta": "родољубива песма", "Grupa": "domaci", "VrstaPadez": "родољубиву песму"}, {"Delo": "Домовина", "Pisac": "Душан Васиљев", "Vrsta": "родољубива песма", "Grupa": "domaci", "VrstaPadez": "родољубиву песму"}, {"Delo": "Шашава песма", "Pisac": "Мирослав Антић", "Vrsta": "лирска песма", "Grupa": "domaci", "VrstaPadez": "лирску песму"}, {"Delo": "Певам песму на коју ме ово тамно облачито вече побуђује", "Pisac": "Милица Стојадиновић Српкиња", "Vrsta": "родољубива песма", "Grupa": "domaci", "VrstaPadez": "родољубиву песму"}, {"Delo": "Певам дању, певам ноћу", "Pisac": "Бранко Радичевић", "Vrsta": "љубавна песма", "Grupa": "domaci", "VrstaPadez": "љубавну песму"}, {"Delo": "Песмо моја", "Pisac": "Јован Јовановић Змај", "Vrsta": "мисаона песма", "Grupa": "domaci", "VrstaPadez": "мисаону песму"}, {"Delo": "Зимско јутро", "Pisac": "Војислав Илић", "Vrsta": "описна песма", "Grupa": "domaci", "VrstaPadez": "описну песму"}, {"Delo": "Сребрне плесачице", "Pisac": "Десанка Максимовић", "Vrsta": "описна песма", "Grupa": "domaci", "VrstaPadez": "описну песму"}, {"Delo": "Шљива", "Pisac": "Милован Данојлић", "Vrsta": "описна песма", "Grupa": "domaci", "VrstaPadez": "описну песму"}, {"Delo": "Кад књиге буду у моди", "Pisac": "Пеђа Трајковић", "Vrsta": "лирска песма", "Grupa": "domaci", "VrstaPadez": "лирску песму"}, {"Delo": "Мој отац трамвај вози", "Pisac": "Александар Вучо", "Vrsta": "социјална песма", "Grupa": "domaci", "VrstaPadez": "социјалну песму"}, {"Delo": "Село", "Pisac": "Јован Дучић", "Vrsta": "описна песма", "Grupa": "domaci", "VrstaPadez": "описну песму"}, {"Delo": "Вече", "Pisac": "Ђура Јакшић", "Vrsta": "описна песма", "Grupa": "domaci", "VrstaPadez": "описну песму"}, {"Delo": "Грачаница", "Pisac": "Десанка Максимовић", "Vrsta": "родољубива песма", "Grupa": "domaci", "VrstaPadez": "родољубиву песму"}, {"Delo": "Војевао бели Виде, коледо", "Pisac": "Народна књижевност", "Vrsta": "обредна коледарска песма", "Grupa": "domaci", "VrstaPadez": "обредну коледарску песму"}, {"Delo": "здравице", "Pisac": "Народна књижевност", "Vrsta": "обичајне песме", "Grupa": "domaci", "VrstaPadez": "обичајне песме"}, {"Delo": "тужбалице", "Pisac": "Народна књижевност", "Vrsta": "обичајне песме", "Grupa": "domaci", "VrstaPadez": "обичајне песме"}, {"Delo": "сватовске песме", "Pisac": "Народна књижевност", "Vrsta": "обичајне песме", "Grupa": "domaci", "VrstaPadez": "обичајне песме"}, {"Delo": "Највећа је жалост за братом", "Pisac": "Народна књижевност", "Vrsta": "лирска народна породична песма", "Grupa": "domaci", "VrstaPadez": "лирску народну породичну песму"}, {"Delo": "Свети Сава", "Pisac": "Војислав Илић", "Vrsta": "лирска песма са химничним тоном", "Grupa": "domaci", "VrstaPadez": "лирску песму са химничним тоном"}, {"Delo": "Ратар", "Pisac": "Вељко Петровић", "Vrsta": "социјална песма", "Grupa": "domaci", "VrstaPadez": "социјалну песму"}, {"Delo": "О, класје моје", "Pisac": "Алекса Шантић", "Vrsta": "социјална песма", "Grupa": "domaci", "VrstaPadez": "социјалну песму"}, {"Delo": "Овај дечак се зове Пепо Крста", "Pisac": "Милован Данојлић", "Vrsta": "лирска песма", "Grupa": "domaci", "VrstaPadez": "лирску песму"}, {"Delo": "Плава звезда", "Pisac": "Мирослав Антић", "Vrsta": "мисаона песма", "Grupa": "domaci", "VrstaPadez": "мисаону песму"}, {"Delo": "Хвала сунцу, земљи, трави", "Pisac": "Стеван Раичковић", "Vrsta": "дитирамб", "Grupa": "domaci", "VrstaPadez": "дитирамб"}, {"Delo": "Песма о керуши", "Pisac": "Сергеј Јесењин", "Vrsta": "елегија", "Grupa": "strani", "VrstaPadez": "елегију"}, {"Delo": "Папирни бродови (Градинар)", "Pisac": "Рабиндранат Тагоре", "Vrsta": "песма у прози", "Grupa": "strani", "VrstaPadez": "песму у прози"}, {"Delo": "Божур", "Pisac": "Милан Ракић", "Vrsta": "родољубива песма", "Grupa": "domaci", "VrstaPadez": "родољубиву песму"}, {"Delo": "Облаци", "Pisac": "Вислава Шимборска", "Vrsta": "мисаона песма", "Grupa": "strani", "VrstaPadez": "мисаону песму"}, {"Delo": "После кише", "Pisac": "Стеван Раичковић", "Vrsta": "мисаона/описна песма", "Grupa": "domaci", "VrstaPadez": "мисаону/описну песму"}, {"Delo": "Кујунџија и хитропреља", "Pisac": "Народна књижевност", "Vrsta": "посленичка песма", "Grupa": "domaci", "VrstaPadez": "посленичку песму"}, {"Delo": "Очију твојих да није", "Pisac": "Васко Попа", "Vrsta": "љубавна песма", "Grupa": "domaci", "VrstaPadez": "љубавну песму"}, {"Delo": "Подне", "Pisac": "Јован Дучић", "Vrsta": "описна песма", "Grupa": "domaci", "VrstaPadez": "описну песму"}, {"Delo": "Међу својима", "Pisac": "Владислав Петковић Дис", "Vrsta": "елегија", "Grupa": "domaci", "VrstaPadez": "елегију"}, {"Delo": "Ветар", "Pisac": "Иван В. Лалић", "Vrsta": "мисаона песма", "Grupa": "domaci", "VrstaPadez": "мисаону песму"}, {"Delo": "Гледајући у дрвеће (страх од тога да нећеш чути)", "Pisac": "Ана Ристовић", "Vrsta": "мисаона песма", "Grupa": "domaci", "VrstaPadez": "мисаону песму"}, {"Delo": "О читању поезије", "Pisac": "Војислав Карановић", "Vrsta": "мисаона песма", "Grupa": "domaci", "VrstaPadez": "мисаону песму"}, {"Delo": "Критика метафоре", "Pisac": "Бранко Миљковић", "Vrsta": "мисаона песма", "Grupa": "domaci", "VrstaPadez": "мисаону песму"}, {"Delo": "Прича о Светом Сави", "Pisac": "Матија Бећковић", "Vrsta": "мисаона песма", "Grupa": "domaci", "VrstaPadez": "мисаону песму"}, {"Delo": "Свети Сава", "Pisac": "Васко Попа", "Vrsta": "мисаона песма", "Grupa": "domaci", "VrstaPadez": "мисаону песму"}, {"Delo": "Плави чуперак", "Pisac": "Мирослав Антић", "Vrsta": "љубавна песма", "Grupa": "domaci", "VrstaPadez": "љубавну песму"}, {"Delo": "Крвава бајка", "Pisac": "Десанка Максимовић", "Vrsta": "родољубива песма", "Grupa": "domaci", "VrstaPadez": "родољубиву песму"}, {"Delo": "Плава гробница", "Pisac": "Милутин Бојић", "Vrsta": "родољубива песма", "Grupa": "domaci", "VrstaPadez": "родољубиву песму"}, {"Delo": "Јутутунска Јухахаха", "Pisac": "Јован Јовановић Змај", "Vrsta": "сатирична песма", "Grupa": "domaci", "VrstaPadez": "сатиричну песму"}, {"Delo": "Србија", "Pisac": "Оскар Давичо", "Vrsta": "социјална песма", "Grupa": "domaci", "VrstaPadez": "социјалну песму"}, {"Delo": "Српска дјевојка", "Pisac": "Народна књижевност", "Vrsta": "љубавна песма", "Grupa": "domaci", "VrstaPadez": "љубавну песму"}, {"Delo": "Отаџбина", "Pisac": "Ђура Јакшић", "Vrsta": "родољубива песма", "Grupa": "domaci", "VrstaPadez": "родољубиву песму"}, {"Delo": "Ђулићи", "Pisac": "Јован Јовановић Змај", "Vrsta": "љубавна песма", "Grupa": "domaci", "VrstaPadez": "љубавну песму"}, {"Delo": "Светли гробови", "Pisac": "Јован Јовановић Змај", "Vrsta": "мисаона песма", "Grupa": "domaci", "VrstaPadez": "мисаону песму"}, {"Delo": "Опомена", "Pisac": "Десанка Максимовић", "Vrsta": "љубавна песма", "Grupa": "domaci", "VrstaPadez": "љубавну песму"}, {"Delo": "Пролетња песма", "Pisac": "Десанка Максимовић", "Vrsta": "љубавна песма", "Grupa": "domaci", "VrstaPadez": "љубавну песму"}, {"Delo": "Ја, ти и сви савремени парови", "Pisac": "Милош Црњански", "Vrsta": "љубавна песма", "Grupa": "domaci", "VrstaPadez": "љубавну песму"}, {"Delo": "Мала моја из Босанске Крупе", "Pisac": "Бранко Ћопић", "Vrsta": "љубавна песма", "Grupa": "domaci", "VrstaPadez": "љубавну песму"}, {"Delo": "Месечев сјај", "Pisac": "Марина Цветајева", "Vrsta": "љубавна песма", "Grupa": "strani", "VrstaPadez": "љубавну песму"}, {"Delo": "Труба", "Pisac": "Момчило Настасијевић", "Vrsta": "родољубива песма", "Grupa": "domaci", "VrstaPadez": "родољубиву песму"}, {"Delo": "Горски вијенац", "Pisac": "Петар Петровић Његош", "Vrsta": "драмски спев", "Grupa": "domaci", "VrstaPadez": "драмски спев"}, {"Delo": "Ђачки растанак", "Pisac": "Бранко Радичевић", "Vrsta": "поема", "Grupa": "domaci", "VrstaPadez": "поему"}, {"Delo": "Јазавац пред судом", "Pisac": "Петар Кочић", "Vrsta": "драмска сатира", "Grupa": "domaci", "VrstaPadez": "драмску сатиру"}, {"Delo": "Ко то тамо пева", "Pisac": "Душан Ковачевић", "Vrsta": "филмски сценарио", "Grupa": "domaci", "VrstaPadez": "филмски сценарио"}, {"Delo": "Ноћ и магла", "Pisac": "Данило Киш", "Vrsta": "телевизијска драма", "Grupa": "domaci", "VrstaPadez": "телевизијску драму"}, {"Delo": "Кирија", "Pisac": "Бранислав Нушић", "Vrsta": "комедија нарави", "Grupa": "domaci", "VrstaPadez": "комедију нарави"}, {"Delo": "Биберче", "Pisac": "Љубиша Ђокић", "Vrsta": "дечја драма у стиху", "Grupa": "domaci", "VrstaPadez": "дечју драму у стиху"}, {"Delo": "Капетан Џон Пиплфокс", "Pisac": "Душко Радовић", "Vrsta": "радио драма", "Grupa": "domaci", "VrstaPadez": "радио драму"}, {"Delo": "Лажа и паралажа", "Pisac": "Јован Стерија Поповић", "Vrsta": "комедија", "Grupa": "domaci", "VrstaPadez": "комедију"}, {"Delo": "Избирачица", "Pisac": "Коста Трифковић", "Vrsta": "комедија карактера", "Grupa": "domaci", "VrstaPadez": "комедију карактера"}, {"Delo": "Покондирена тиква", "Pisac": "Јован Стерија Поповић", "Vrsta": "комедија карактера", "Grupa": "domaci", "VrstaPadez": "комедију карактера"}, {"Delo": "Грађанин племић", "Pisac": "Молијер", "Vrsta": "комедија карактера", "Grupa": "strani", "VrstaPadez": "комедију карактера"}, {"Delo": "Сумњиво лице", "Pisac": "Бранислав Нушић", "Vrsta": "комедија нарави", "Grupa": "domaci", "VrstaPadez": "комедију нарави"}, {"Delo": "Власт", "Pisac": "Бранислав Нушић", "Vrsta": "комедија нарави", "Grupa": "domaci", "VrstaPadez": "комедију нарави"}, {"Delo": "Свемирски змај", "Pisac": "Душан Ковачевић", "Vrsta": "драма у ужем смислу", "Grupa": "domaci", "VrstaPadez": "драму у ужем смислу"}, {"Delo": "Аналфабета", "Pisac": "Бранислав Нушић", "Vrsta": "комедија нарави", "Grupa": "domaci", "VrstaPadez": "комедију нарави"}, {"Delo": "И ми трку за коња имамо", "Pisac": "Миодраг Станисављевић", "Vrsta": "драма за децу", "Grupa": "domaci", "VrstaPadez": "драму за децу"}, {"Delo": "Мемоари", "Pisac": "Прота Матеја Ненадовић", "Vrsta": "мемоари", "Grupa": "domaci", "VrstaPadez": "мемоаре"}, {"Delo": "Са пашњака до научењака", "Pisac": "Михајло Пупин", "Vrsta": "аутобиографија", "Grupa": "domaci", "VrstaPadez": "аутобиографију"}, {"Delo": "Дневник", "Pisac": "Ана Франк", "Vrsta": "дневник", "Grupa": "strani", "VrstaPadez": "дневник"}, {"Delo": "Охридско језеро", "Pisac": "Јован Цвијић", "Vrsta": "путопис", "Grupa": "domaci", "VrstaPadez": "путопис"}, {"Delo": "Живот и прикљученија", "Pisac": "Доситеј Обрадовић", "Vrsta": "аутобиографија", "Grupa": "domaci", "VrstaPadez": "аутобиографију"}, {"Delo": "Кроз васиону и векове", "Pisac": "Милутин Миланковић", "Vrsta": "аутобиографија", "Grupa": "domaci", "VrstaPadez": "аутобиографију"}, {"Delo": "Моји изуми", "Pisac": "Никола Тесла", "Vrsta": "аутобиографија", "Grupa": "domaci", "VrstaPadez": "аутобиографију"}, {"Delo": "Успомене, доживљаји, сећања", "Pisac": "Милутин Миланковић", "Vrsta": "аутобиографија", "Grupa": "domaci", "VrstaPadez": "аутобиографију"}, {"Delo": "Житије Ајдук Вељка Петровића", "Pisac": "Вук Караџић", "Vrsta": "биографија", "Grupa": "domaci", "VrstaPadez": "биографију"}, {"Delo": "Житије Светог Саве", "Pisac": "Теодосије", "Vrsta": "биографија", "Grupa": "domaci", "VrstaPadez": "биографију"}, {"Delo": "Житије Светог Симеона", "Pisac": "Свети Сава", "Vrsta": "биографија", "Grupa": "domaci", "VrstaPadez": "биографију"}, {"Delo": "Живот и обичаји народа српскога", "Pisac": "Вук Стефановић Караџић", "Vrsta": "етнографски зборник", "Grupa": "domaci", "VrstaPadez": "етнографски зборник"}, {"Delo": "Српски рјечник", "Pisac": "Вук Стефановић Караџић", "Vrsta": "речник", "Grupa": "domaci", "VrstaPadez": "речник"}, {"Delo": "Прва бразда", "Pisac": "Милован Глишић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Шала", "Pisac": "Антон Павлович Чехов", "Vrsta": "приповетка", "Grupa": "strani", "VrstaPadez": "приповетку"}, {"Delo": "Чича Јордан", "Pisac": "Стеван Сремац", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Десетица", "Pisac": "Иван Цанкар", "Vrsta": "приповетка", "Grupa": "strani", "VrstaPadez": "приповетку"}, {"Delo": "Поход на Мјесец", "Pisac": "Бранко Ћопић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Плава мачка - Тесла", "Pisac": "Гроздана Олујић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Дечак и пас", "Pisac": "Данило Киш", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Аждаја и царев син", "Pisac": "Народна књижевност", "Vrsta": "народна бајка", "Grupa": "domaci", "VrstaPadez": "народну бајку"}, {"Delo": "Биберче", "Pisac": "Народна књижевност", "Vrsta": "народна бајка", "Grupa": "domaci", "VrstaPadez": "народну бајку"}, {"Delo": "Еро с онога свијета", "Pisac": "Народна књижевност", "Vrsta": "народна новела", "Grupa": "domaci", "VrstaPadez": "народну новелу"}, {"Delo": "Дјевојка цара надмудрила", "Pisac": "Народна књижевност", "Vrsta": "народна новела", "Grupa": "domaci", "VrstaPadez": "народну новелу"}, {"Delo": "Све, све, али занат", "Pisac": "Народна књижевност", "Vrsta": "народна новела", "Grupa": "domaci", "VrstaPadez": "народну новелу"}, {"Delo": "Пустио бих ја њега, али неће он мене", "Pisac": "Народна књижевност", "Vrsta": "шаљива народна прича", "Grupa": "domaci", "VrstaPadez": "шаљиву народну причу"}, {"Delo": "Двије љенштине", "Pisac": "Народна књижевност", "Vrsta": "шаљива народна прича", "Grupa": "domaci", "VrstaPadez": "шаљиву народну причу"}, {"Delo": "Месец над тепсијом", "Pisac": "Горан Петровић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Јаблан", "Pisac": "Петар Кочић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Буре", "Pisac": "Исидора Секулић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Били су деца као и ти", "Pisac": "Гроздана Олујић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Аска и вук", "Pisac": "Иво Андрић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Чудесна справа", "Pisac": "Бранко Ћопић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Корњаче", "Pisac": "Стеван Раичковић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Сиротио ждребе", "Pisac": "Светлана Велмар-Јанковић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Вањка", "Pisac": "Антон Павлович Чехов", "Vrsta": "приповетка", "Grupa": "strani", "VrstaPadez": "приповетку"}, {"Delo": "Кањош Мацедоновић", "Pisac": "Стјепан Митров Љубиша", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Вођа", "Pisac": "Радоје Домановић", "Vrsta": "сатирична приповетка", "Grupa": "domaci", "VrstaPadez": "сатиричну приповетку"}, {"Delo": "Аутобиографија", "Pisac": "Бранислав Нушић", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Стара породична кућа", "Pisac": "Павле Угринов", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Јелена, жена које нема", "Pisac": "Иво Андрић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Чиновникова смрт", "Pisac": "Антон Павлович Чехов", "Vrsta": "приповетка", "Grupa": "strani", "VrstaPadez": "приповетку"}, {"Delo": "Кроз мећаву", "Pisac": "Петар Кочић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Еолска харфа", "Pisac": "Данило Киш", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Пилипенда", "Pisac": "Симо Матавуљ", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Деца", "Pisac": "Иво Андрић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Прозор", "Pisac": "Иво Андрић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Панорама", "Pisac": "Иво Андрић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Кула", "Pisac": "Иво Андрић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Све ће то народ позлатити", "Pisac": "Лаза Лазаревић", "Vrsta": "приповетка", "Grupa": "domaci", "VrstaPadez": "приповетку"}, {"Delo": "Сеобе", "Pisac": "Милош Црњански", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Роман о Лондону", "Pisac": "Милош Црњански", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Хајдук Станко", "Pisac": "Јанко Веселиновић", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Поп Ћира и поп Спира", "Pisac": "Стеван Сремац", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Мој дека је био трешња", "Pisac": "Анђела Нанети", "Vrsta": "роман", "Grupa": "strani", "VrstaPadez": "роман"}, {"Delo": "Дечаци Павлове улице", "Pisac": "Ференц Молнар", "Vrsta": "роман", "Grupa": "strani", "VrstaPadez": "роман"}, {"Delo": "Орлови рано лете", "Pisac": "Бранко Ћопић", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Магареће године", "Pisac": "Бранко Ћопић", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Лето лепог белца", "Pisac": "Вилијам Саројан", "Vrsta": "роман", "Grupa": "strani", "VrstaPadez": "роман"}, {"Delo": "20.000 миља под морем", "Pisac": "Жил Верн", "Vrsta": "роман", "Grupa": "strani", "VrstaPadez": "роман"}, {"Delo": "Доживљаји Тома Сојера", "Pisac": "Марк Твен", "Vrsta": "роман", "Grupa": "strani", "VrstaPadez": "роман"}, {"Delo": "Робинзон Крусо", "Pisac": "Данијел Дефо", "Vrsta": "роман", "Grupa": "strani", "VrstaPadez": "роман"}, {"Delo": "Хајдуци", "Pisac": "Бранислав Нушић", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Зеленбабини дарови", "Pisac": "Ивана Нешић", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Аги и Ема", "Pisac": "Игор Коларов", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Ово је најстрашнији дан у мом животу", "Pisac": "Јасминка Петровић", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}, {"Delo": "Лето кад сам научила да летим", "Pisac": "Јасминка Петровић", "Vrsta": "роман", "Grupa": "domaci", "VrstaPadez": "роман"}];
+
+    let questions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let correctCount = 0;
+    let wrongCount = 0;
+    let skippedCount = 0;
+    let timeLeft = 30;
+    let timer = null;
+    let answered = false;
+    let results = [];
+
+    function shuffle(array) {
+      const copy = [...array];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function getQuestionText(item) {
+      return "Ko je napisao/la " + item.VrstaPadez + " „" + item.Delo + "”?";
+    }
+
+    function isFolkAnswer(writer) {
+      return writer && writer.toLowerCase().includes("народ");
+    }
+
+    function makeOptions(item) {
+      const correctWriter = item.Pisac;
+      const correctIsFolk = isFolkAnswer(correctWriter);
+
+      let sameGroupWriters = [...new Set(
+        allQuestions
+          .filter(q => q.Grupa === item.Grupa)
+          .map(q => q.Pisac)
+      )].filter(w => w !== correctWriter);
+
+      // Ako je tačan odgovor narodno delo, ne nudimo još jedan narodni odgovor.
+      // Ako tačan odgovor nije narodno delo, ne nudimo narodne odgovore kao distraktore.
+      sameGroupWriters = sameGroupWriters.filter(w => !isFolkAnswer(w));
+
+      let wrong = shuffle(sameGroupWriters).slice(0, 3);
+
+      if (wrong.length < 3) {
+        let fallback = [...new Set(allQuestions.map(q => q.Pisac))]
+          .filter(w => w !== correctWriter && !wrong.includes(w));
+
+        fallback = fallback.filter(w => !isFolkAnswer(w));
+
+        wrong = wrong.concat(shuffle(fallback).slice(0, 3 - wrong.length));
+      }
+
+      return shuffle([correctWriter, ...wrong]);
+    }
+
+    function startTimer() {
+      clearInterval(timer);
+      timeLeft = 30;
+      document.getElementById("time").textContent = timeLeft;
+
+      timer = setInterval(() => {
+        timeLeft--;
+        document.getElementById("time").textContent = timeLeft;
+
+        if (timeLeft <= 0) {
+          skipQuestion();
+        }
+      }, 1000);
+    }
+
+    function startTest() {
+      document.getElementById("intro").classList.add("hidden");
+      document.getElementById("end").classList.add("hidden");
+      document.getElementById("quiz").classList.remove("hidden");
+
+      questions = shuffle(allQuestions).slice(0, 20);
+      currentIndex = 0;
+      score = 0;
+      correctCount = 0;
+      wrongCount = 0;
+      skippedCount = 0;
+      results = [];
+      answered = false;
+
+      document.getElementById("score").textContent = score;
+      hideResultSections();
+      showQuestion();
+    }
+
+    function hideResultSections() {
+      document.getElementById("wrongSection").classList.add("hidden");
+      document.getElementById("skippedSection").classList.add("hidden");
+      document.getElementById("correctSection").classList.add("hidden");
+    }
+
+    function showQuestion() {
+      if (currentIndex >= questions.length) {
+        finishTest();
+        return;
+      }
+
+      answered = false;
+      document.getElementById("nextButton").disabled = false;
+      startTimer();
+
+      const item = questions[currentIndex];
+
+      document.getElementById("questionNumber").textContent = currentIndex + 1;
+      document.getElementById("question").textContent = getQuestionText(item);
+      document.getElementById("note").textContent = "Vrsta: " + item.Vrsta;
+
+      const answersDiv = document.getElementById("answers");
+      answersDiv.innerHTML = "";
+
+      const options = makeOptions(item);
+
+      options.forEach(option => {
+        const btn = document.createElement("button");
+        btn.textContent = option;
+        btn.onclick = () => chooseAnswer(btn, option, item.Pisac);
+        answersDiv.appendChild(btn);
+      });
+    }
+
+    function goToNextQuestion() {
+      currentIndex++;
+      showQuestion();
+    }
+
+    function chooseAnswer(button, selected, correct) {
+      if (answered) return;
+      answered = true;
+      document.getElementById("nextButton").disabled = true;
+      clearInterval(timer);
+
+      const item = questions[currentIndex];
+      const buttons = document.querySelectorAll("#answers button");
+
+      buttons.forEach(btn => {
+        btn.disabled = true;
+        if (btn.textContent === correct) {
+          btn.classList.add("correct");
+        }
+      });
+
+      if (selected === correct) {
+        score++;
+        correctCount++;
+        button.classList.add("correct");
+        results.push({...item, status: "correct", userAnswer: selected});
+      } else {
+        score--;
+        wrongCount++;
+        button.classList.add("wrong");
+        results.push({...item, status: "wrong", userAnswer: selected});
+      }
+
+      document.getElementById("score").textContent = score;
+
+      setTimeout(goToNextQuestion, 2000);
+    }
+
+    function skipQuestion() {
+      if (answered) return;
+      answered = true;
+      document.getElementById("nextButton").disabled = true;
+      clearInterval(timer);
+
+      const item = questions[currentIndex];
+      skippedCount++;
+      results.push({...item, status: "skipped", userAnswer: "Preskočeno"});
+
+      const buttons = document.querySelectorAll("#answers button");
+      buttons.forEach(btn => {
+        btn.disabled = true;
+        if (btn.textContent === item.Pisac) {
+          btn.classList.add("skipped");
+        }
+      });
+
+      setTimeout(goToNextQuestion, 2000);
+    }
+
+    function makeTable(items, includeUserAnswer) {
+      if (items.length === 0) return "<p>Nema.</p>";
+
+      let html = "<table><thead><tr>";
+      html += "<th>Pitanje</th>";
+      if (includeUserAnswer) html += "<th>Odgovor deteta</th>";
+      html += "<th>Tačan odgovor</th></tr></thead><tbody>";
+
+      items.forEach(item => {
+        html += "<tr>";
+        html += "<td>" + getQuestionText(item) + "</td>";
+        if (includeUserAnswer) html += "<td>" + item.userAnswer + "</td>";
+        html += "<td>" + item.Pisac + "</td>";
+        html += "</tr>";
+      });
+
+      html += "</tbody></table>";
+      return html;
+    }
+
+    function finishTest() {
+      clearInterval(timer);
+
+      document.getElementById("quiz").classList.add("hidden");
+      document.getElementById("end").classList.remove("hidden");
+
+      const percent = Math.round((score / 20) * 100);
+      const wrongItems = results.filter(r => r.status === "wrong");
+      const skippedItems = results.filter(r => r.status === "skipped");
+      const correctItems = results.filter(r => r.status === "correct");
+
+      document.getElementById("result").textContent = "Imaš " + score + " od 20 poena.";
+      document.getElementById("percent").textContent = "To je " + percent + "%.";
+      document.getElementById("stats").innerHTML =
+        "Tačno: " + correctCount + "<br>" +
+        "Netačno: " + wrongCount + "<br>" +
+        "Preskočeno: " + skippedCount;
+
+      let message = "";
+      if (score >= 18) {
+        message = "Sjajno! Ovo je odličan rezultat, samo nastavi da održavaš formu.";
+      } else if (score >= 14) {
+        message = "Vrlo dobro! Još malo ponavljanja i bićeš potpuno spreman/spremna.";
+      } else if (score >= 8) {
+        message = "Dobar početak! Vidi koja dela se mešaju i probaj ponovo.";
+      } else {
+        message = "Ne brini, zato vežbamo. Svaki novi pokušaj će biti bolji.";
+      }
+
+      document.getElementById("message").textContent = message;
+
+      document.getElementById("wrongTable").innerHTML = makeTable(wrongItems, true);
+      document.getElementById("skippedTable").innerHTML = makeTable(skippedItems, false);
+      document.getElementById("correctTable").innerHTML = makeTable(correctItems, false);
+
+      document.getElementById("wrongSection").classList.remove("hidden");
+      document.getElementById("skippedSection").classList.remove("hidden");
+      document.getElementById("correctSection").classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
